@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#183c32">
+  <title>فال املایی حافظ</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Estedad:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div class="snow-layer" id="snowLayer" aria-hidden="true"></div>
+  <main class="app">
+    <header class="site-header">
+      <div class="brand-mark" aria-hidden="true">🍉</div>
+      <div class="brand-copy">
+        <div class="brand-title">فال املایی حافظ</div>
+        <div class="brand-subtitle">کلاس دوم سرکار خانم هاشمی</div>
+      </div>
+    </header>
+
+    <section class="screen login-screen active" id="loginScreen">
+      <div class="login-card">
+        <div class="login-heading">فال املایی <span>حافظ</span></div>
+        <div class="login-class">کلاس دوم سرکار خانم هاشمی</div>
+        <form id="loginForm" autocomplete="off" novalidate>
+          <label for="studentName">نام و نام خانوادگی</label>
+          <input id="studentName" type="text" maxlength="70" placeholder="نامت را وارد کن" required>
+          <p class="form-error" id="loginError" role="alert"></p>
+          <button class="main-button" type="submit">شروع فال</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="screen play-screen" id="playScreen">
+      <div class="play-top">
+        <div class="play-heading">
+          <h1>۲۰ تا از کارت‌های املایی زیر را انتخاب کن و در دفترت بنویس؛</h1>
+        </div>
+      </div>
+      <div class="progress-wrap" role="progressbar" aria-label="پیشرفت بازی" aria-valuemin="0" aria-valuemax="20" aria-valuenow="0">
+        <div class="progress-track"><span class="progress-fill" id="progressFill"></span></div>
+        <div class="progress-caption" id="progressCaption" aria-live="polite">۰ کارت از ۲۰ کارت</div>
+      </div>
+      <div class="cards-grid" id="cardsGrid"></div>
+    </section>
+
+    <section class="screen certificate-screen" id="certificateScreen">
+      <article class="certificate" id="certificate">
+        <div class="certificate-inner">
+          <div class="cert-watermelon" aria-hidden="true">🍉</div>
+          <div class="cert-small-title">فال املایی حافظ</div>
+          <h2>گواهی پایان فال املایی</h2>
+          <div class="cert-divider"></div>
+          <div class="cert-for">تقدیم به</div>
+          <div class="cert-student" id="certificateName"></div>
+          <div class="cert-congrats">آفرین بر تلاش و دقت تو</div>
+          <div class="cert-teacher">سرکار خانم هاشمی</div>
+        </div>
+      </article>
+      <p class="send-message">اسکرین‌شات این صفحه را همراه با تصویر املایت برای خانم هاشمی ارسال کن.</p>
+    </section>
+  </main>
+
+  <div class="word-overlay" id="wordOverlay" aria-hidden="true">
+    <div class="word-panel">
+      <div class="word-text" id="wordText"></div>
+      <div class="word-timer-track" aria-hidden="true"><span class="word-timer-fill" id="wordProgressFill"></span></div>
+    </div>
+  </div>
+</body>
+</html>
