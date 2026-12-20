@@ -13,7 +13,109 @@
   const $ = id => document.getElementById(id);
   let game = null;
   let timer = null;
+  let tickTimer = null;
+  let tickPhase = false;
   let completingReveal = false;
+
+
+  // Sound layer: short synthesized reactions + the user's looping Music.mp3.
+  const Sound = (() => {
+    let audioContext = null;
+    let musicStarted = false;
+    const music = () => $("backgroundMusic");
+    function unlock() {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx && !audioContext) audioContext = new AudioCtx();
+      if (audioContext && audioContext.state === "suspended") audioContext.resume().catch(() => {});
+      const track = music();
+      if (track && !musicStarted) {
+        track.volume = 0.32;
+        const attempt = track.play();
+        if (attempt && typeof attempt.then === "function") {
+          attempt.then(() => { musicStarted = true; }).catch(() => {});
+        }
+      }
+    }
+    function tone(freq, endFreq, duration, type, volume, delay=0) {
+      if (!audioContext) return;
+      const start = audioContext.currentTime + delay;
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      oscillator.type = type || "sine";
+      oscillator.frequency.setValueAtTime(freq, start);
+      if (endFreq) oscillator.frequency.exponentialRampToValueAtTime(Math.max(1,endFreq), start + duration);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(Math.min((volume || 0.045) * 16, 1.0), start + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+      oscillator.connect(gain); gain.connect(audioContext.destination);
+      oscillator.start(start); oscillator.stop(start + duration + 0.025);
+    }
+    function clap(delay=0, strength=1) {
+      if (!audioContext) return;
+      const duration = 0.12 + Math.random() * 0.055;
+      const start = audioContext.currentTime + delay;
+      const length = Math.ceil(audioContext.sampleRate * duration);
+      const buffer = audioContext.createBuffer(1, length, audioContext.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i++) {
+        const fade = Math.pow(1 - i / length, 2.8);
+        data[i] = (Math.random() * 2 - 1) * fade;
+      }
+      const source = audioContext.createBufferSource();
+      const high = audioContext.createBiquadFilter();
+      const low = audioContext.createBiquadFilter();
+      const gain = audioContext.createGain();
+      source.buffer = buffer;
+      high.type = "highpass";
+      high.frequency.value = 650;
+      low.type = "lowpass";
+      low.frequency.value = 4200;
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(Math.min(0.42 * strength, 0.8), start + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+      source.connect(high);
+      high.connect(low);
+      low.connect(gain);
+      gain.connect(audioContext.destination);
+      source.start(start);
+      source.stop(start + duration + 0.01);
+    }
+    function applause() {
+      // A short, lively burst of layered handclaps when the certificate appears.
+      for (let i = 0; i < 30; i++) {
+        const delay = i * 0.105 + Math.random() * 0.055;
+        clap(delay, 0.8 + Math.random() * 0.35);
+      }
+    }
+    const sounds = {
+      tap: () => { tone(720,520,.075,"sine",.025); },
+      focus: () => { tone(440,560,.09,"sine",.018); },
+      typing: () => { tone(620,760,.035,"triangle",.012); },
+      start: () => { tone(523,659,.16,"sine",.045); tone(659,784,.2,"sine",.045,.13); tone(784,1046,.28,"sine",.05,.29); },
+      card: () => { tone(660,880,.12,"triangle",.04); tone(990,740,.1,"sine",.025,.08); },
+      reveal: () => {
+        tone(330,494,.13,"sine",.055);
+        tone(494,740,.2,"sine",.06,.1);
+        tone(740,988,.22,"triangle",.045,.2);
+      },
+      tick: () => {
+        const f = tickPhase ? 1050 : 820;
+        tickPhase = !tickPhase;
+        tone(f, f * .78, .055, "triangle", .038);
+      },
+      finish: () => { tone(880,660,.12,"triangle",.035); tone(660,880,.15,"triangle",.035,.13); },
+      certificate: () => { [523,659,784,1046].forEach((f,i)=>tone(f,f*1.12,.34,"sine",.045,i*.14)); applause(); },
+      error: () => { tone(260,190,.18,"sawtooth",.025); },
+      success: () => { tone(659,784,.13,"sine",.035); tone(784,988,.2,"sine",.04,.12); },
+      hover: () => { tone(500,620,.045,"sine",.012); },
+      close: () => { tone(520,360,.11,"sine",.025); }
+    };
+    return {
+      unlock,
+      play(name) { unlock(); if (sounds[name]) sounds[name](); },
+      startMusic() { unlock(); }
+    };
+  })();
 
   function normalizeName(value) {
     return String(value || "").normalize("NFKC")
@@ -72,9 +174,11 @@
     const cleanName = name.normalize("NFKC").replace(/\s+/g," ").trim();
     if (!normalizeName(cleanName)) {
       $("loginError").textContent = "نام و نام خانوادگی را وارد کن.";
+      Sound.play("error");
       $("studentName").focus();
       return;
     }
+    Sound.play("start");
     const existing = readSession();
     if (existing && existing.normalizedName === normalizeName(cleanName)) {
       game = existing;
@@ -132,6 +236,7 @@
   }
   function selectCard(word) {
     if (!game || game.stage !== "playing" || game.activeWord || game.selected.includes(word) || game.selected.length >= GAME_SIZE) return;
+    Sound.play("card");
     game.selected.push(word);
     game.activeWord = word;
     game.revealUntil = Date.now() + durationSeconds(word) * 1000;
@@ -142,6 +247,10 @@
   function showWord(word) {
     completingReveal = false;
     $("wordText").textContent = word;
+    Sound.play("reveal");
+    clearInterval(tickTimer);
+    tickPhase = false;
+    tickTimer = setInterval(() => Sound.play("tick"), 520);
     $("wordOverlay").classList.add("show");
     $("wordOverlay").setAttribute("aria-hidden","false");
     clearInterval(timer);
@@ -160,6 +269,9 @@
     completingReveal = true;
     clearInterval(timer);
     timer = null;
+    clearInterval(tickTimer);
+    tickTimer = null;
+    Sound.play("finish");
     $("wordOverlay").classList.remove("show");
     $("wordOverlay").setAttribute("aria-hidden","true");
     game.activeWord = null;
@@ -176,6 +288,7 @@
   function showCertificate() {
     if (!game) return;
     $("certificateName").textContent = game.name;
+    Sound.play("certificate");
     showScreen("certificateScreen");
   }
   function resumeGame() {
@@ -217,11 +330,22 @@
   }
 
   function init() {
+    // Browsers block audible autoplay until the visitor interacts; unlock on the first gesture.
+    ["pointerdown","keydown","touchstart"].forEach(type =>
+      document.addEventListener(type, () => Sound.startMusic(), { once:true, passive:true, capture:true })
+    );
+    document.addEventListener("click", event => {
+      if (event.target.closest("button")) Sound.play("tap");
+    });
+    $("studentName").addEventListener("focus", () => Sound.play("focus"));
+    $("studentName").addEventListener("input", () => {
+      $("loginError").textContent = "";
+      if ($("studentName").value.length) Sound.play("typing");
+    });
     $("loginForm").addEventListener("submit",event => {
       event.preventDefault();
       startGame($("studentName").value);
     });
-    $("studentName").addEventListener("input",() => $("loginError").textContent = "");
     createSnow();
 
     // sessionStorage survives accidental refreshes in this tab, but is cleared with the browser session.
